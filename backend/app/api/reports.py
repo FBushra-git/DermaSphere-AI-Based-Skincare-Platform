@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
@@ -11,7 +11,9 @@ from app.models import (
     Inventory,
     Order,
     OrderItem,
+    OrderPayment,
     OrderStatus,
+    PaymentStatus,
     Product,
     ProductStatus,
     Role,
@@ -45,8 +47,14 @@ def overview(
         "rejected_products": count(Product, Product.status == ProductStatus.REJECTED),
         "total_orders": count(Order),
         "sales_total": db.scalar(
-            select(func.coalesce(func.sum(Order.total_amount), 0)).where(
-                Order.status != OrderStatus.CANCELLED
+            select(func.coalesce(func.sum(Order.total_amount), 0))
+            .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+            .where(
+                Order.status != OrderStatus.CANCELLED,
+                or_(
+                    OrderPayment.id.is_(None),
+                    OrderPayment.status == PaymentStatus.PAID,
+                ),
             )
         )
         or Decimal("0.00"),
@@ -67,7 +75,15 @@ def sales_report(
             func.count(Order.id),
             func.coalesce(func.sum(Order.total_amount), 0),
         )
-        .where(Order.created_at >= cutoff, Order.status != OrderStatus.CANCELLED)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+        .where(
+            Order.created_at >= cutoff,
+            Order.status != OrderStatus.CANCELLED,
+            or_(
+                OrderPayment.id.is_(None),
+                OrderPayment.status == PaymentStatus.PAID,
+            ),
+        )
         .group_by(func.date(Order.created_at))
         .order_by(func.date(Order.created_at))
     ).all()
@@ -78,7 +94,14 @@ def sales_report(
         )
         .join(OrderItem, OrderItem.seller_id == SellerProfile.id)
         .join(Order, Order.id == OrderItem.order_id)
-        .where(Order.status != OrderStatus.CANCELLED)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+        .where(
+            Order.status != OrderStatus.CANCELLED,
+            or_(
+                OrderPayment.id.is_(None),
+                OrderPayment.status == PaymentStatus.PAID,
+            ),
+        )
         .group_by(SellerProfile.id, SellerProfile.store_name)
         .order_by(func.sum(OrderItem.unit_price * OrderItem.quantity).desc())
     ).all()
@@ -90,7 +113,14 @@ def sales_report(
             func.sum(OrderItem.unit_price * OrderItem.quantity),
         )
         .join(Order, Order.id == OrderItem.order_id)
-        .where(Order.status != OrderStatus.CANCELLED)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+        .where(
+            Order.status != OrderStatus.CANCELLED,
+            or_(
+                OrderPayment.id.is_(None),
+                OrderPayment.status == PaymentStatus.PAID,
+            ),
+        )
         .group_by(OrderItem.product_id, OrderItem.product_name)
         .order_by(func.sum(OrderItem.quantity).desc())
         .limit(20)

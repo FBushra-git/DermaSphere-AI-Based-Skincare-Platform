@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 
@@ -142,6 +143,14 @@ class QuantityUpdate(BaseModel):
 
 class CheckoutInput(BaseModel):
     shipping_address: str = Field(min_length=8, max_length=2000)
+
+
+class SSLCOMMERZCheckoutInput(BaseModel):
+    shipping_address: str = Field(min_length=8, max_length=500)
+    phone: str = Field(min_length=7, max_length=20)
+    city: str = Field(min_length=2, max_length=50)
+    postal_code: str = Field(min_length=2, max_length=20)
+    checkout_request_id: UUID
 
 
 class ReviewCreate(BaseModel):

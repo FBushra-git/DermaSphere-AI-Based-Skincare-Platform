@@ -2,10 +2,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    mysql_url: str = "mysql+pymysql://dermasphere:change-me@127.0.0.1:3306/dermasphere?charset=utf8mb4"
+    mysql_url: str
     jwt_secret: str = "local-development-secret-change-before-deployment"
     jwt_expire_minutes: int = 60
     frontend_origins: str = "http://localhost:3000"
+    frontend_url: str = "http://localhost:3000"
+    backend_url: str = "http://localhost:8000"
+    sslcommerz_store_id: str | None = None
+    sslcommerz_store_password: str | None = None
+    sslcommerz_is_sandbox: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

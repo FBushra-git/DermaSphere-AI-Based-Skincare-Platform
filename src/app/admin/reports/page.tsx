@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { DashboardFrame, StatCards } from "@/components/DashboardFrame";
 import { ProtectedPage } from "@/components/ProtectedPage";
 import { apiRequest } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
 
 type Overview={total_users:number;total_sellers:number;new_registrations_30d:number;total_products:number;approved_products:number;pending_products:number;rejected_products:number;total_orders:number;sales_total:string|number};
 type Sales={daily:{date:string;orders:number;sales:string|number}[];by_seller:{seller:string;sales:string|number}[];top_products:{product_id:string;product:string;units:number;sales:string|number}[]};
 type InventoryReport={low_stock:{product_id:string;name:string;quantity:number;status:string;product_status:string}[]};
 type SkinTrends={skin_types:{name:string;profiles:number}[];skin_concerns:{name:string;profiles:number}[]};
 const nav=[{label:"Overview",href:"/admin",icon:"⌂"},{label:"Users",href:"/admin#users",icon:"♙"},{label:"Product approvals",href:"/admin#approvals",icon:"✓"},{label:"Reports",href:"/admin/reports",icon:"▥"},{label:"Content",href:"/admin/content",icon:"▧"}];
-const money=(value:string|number)=>`$${Number(value).toFixed(2)}`;
+const money=formatMoney;
 
 export default function AdminReportsPage(){
  const [overview,setOverview]=useState<Overview|null>(null);const [sales,setSales]=useState<Sales|null>(null);const [inventory,setInventory]=useState<InventoryReport|null>(null);const [trends,setTrends]=useState<SkinTrends|null>(null);const [days,setDays]=useState(30);const [error,setError]=useState("");

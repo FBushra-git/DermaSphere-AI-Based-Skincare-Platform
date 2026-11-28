@@ -55,6 +55,15 @@ class OrderStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class PaymentStatus(StrEnum):
+    INITIATED = "initiated"
+    PAID = "paid"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+    REVIEW_REQUIRED = "review_required"
+
+
 product_ingredients = Table(
     "product_ingredients",
     Base.metadata,
@@ -388,6 +397,47 @@ class OrderItem(Base):
     product_name: Mapped[str] = mapped_column(String(180), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+
+
+class OrderPayment(Base):
+    __tablename__ = "order_payments"
+    __table_args__ = (
+        UniqueConstraint("order_id", name="uq_order_payments_order"),
+        UniqueConstraint("checkout_request_id", name="uq_order_payments_request"),
+        UniqueConstraint("transaction_id", name="uq_order_payments_transaction"),
+        UniqueConstraint("validation_id", name="uq_order_payments_validation"),
+        UniqueConstraint("active_user_id", name="uq_order_payments_active_user"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    order_id: Mapped[str] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    active_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    checkout_request_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    transaction_id: Mapped[str] = mapped_column(String(30), nullable=False)
+    session_key: Mapped[str | None] = mapped_column(String(64))
+    gateway_page_url: Mapped[str | None] = mapped_column(String(1024))
+    validation_id: Mapped[str | None] = mapped_column(String(64))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), default="BDT", nullable=False)
+    status: Mapped[PaymentStatus] = mapped_column(
+        SqlEnum(PaymentStatus, native_enum=False, length=20),
+        default=PaymentStatus.INITIATED,
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc, nullable=False
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Review(Base):

@@ -12,7 +12,9 @@ from app.models import (
     Inventory,
     Order,
     OrderItem,
+    OrderPayment,
     OrderStatus,
+    PaymentStatus,
     Product,
     ProductStatus,
     Review,
@@ -20,6 +22,7 @@ from app.models import (
     User,
     WishlistItem,
 )
+from app.payment_utils import release_order_inventory
 from app.schemas import CartItemInput, CheckoutInput, QuantityUpdate, ReviewCreate
 
 router = APIRouter(tags=["shopping"])
@@ -205,6 +208,19 @@ def checkout(
     user: User = Depends(get_current_user),
 ):
     customer_only(user)
+    order = create_order_from_cart(db, user, payload.shipping_address)
+    return {
+        "id": order.id,
+        "total_amount": order.total_amount,
+        "status": order.status,
+        "created_at": order.created_at,
+    }
+
+
+def create_order_from_cart(
+    db: Session, user: User, shipping_address: str, *, commit: bool = True
+) -> Order:
+    customer_only(user)
     cart = db.scalar(select(Cart).where(Cart.user_id == user.id))
     if not cart:
         raise HTTPException(status_code=409, detail="Your cart is empty")
@@ -239,7 +255,7 @@ def checkout(
         order = Order(
             user_id=user.id,
             total_amount=total,
-            shipping_address=payload.shipping_address.strip(),
+            shipping_address=shipping_address.strip(),
             status=OrderStatus.PENDING,
         )
         db.add(order)
@@ -258,33 +274,35 @@ def checkout(
                 )
             )
             db.delete(item)
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
     except Exception:
         db.rollback()
         raise
     db.refresh(order)
-    return {
-        "id": order.id,
-        "total_amount": order.total_amount,
-        "status": order.status,
-        "created_at": order.created_at,
-    }
+    return order
 
 
 @router.get("/api/orders")
 def list_orders(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     customer_only(user)
-    orders = db.scalars(
-        select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc())
+    rows = db.execute(
+        select(Order, OrderPayment.status)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+        .where(Order.user_id == user.id)
+        .order_by(Order.created_at.desc())
     ).all()
     return [
         {
             "id": order.id,
             "total_amount": order.total_amount,
             "status": order.status,
+            "payment_status": payment_status,
             "created_at": order.created_at,
         }
-        for order in orders
+        for order, payment_status in rows
     ]
 
 
@@ -298,9 +316,13 @@ def get_order(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     items = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id)).all()
+    payment_status = db.scalar(
+        select(OrderPayment.status).where(OrderPayment.order_id == order.id)
+    )
     return {
         "id": order.id,
         "status": order.status,
+        "payment_status": payment_status,
         "total_amount": order.total_amount,
         "shipping_address": order.shipping_address,
         "created_at": order.created_at,
@@ -409,16 +431,23 @@ def cancel_order(
             status_code=409, detail="This order can no longer be cancelled"
         )
 
-    items = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id)).all()
-    for item in items:
-        inventory = db.scalar(
-            select(Inventory)
-            .where(Inventory.product_id == item.product_id)
-            .with_for_update()
+    payment = db.scalar(
+        select(OrderPayment)
+        .where(OrderPayment.order_id == order.id)
+        .with_for_update()
+    )
+    if payment and payment.status in {
+        PaymentStatus.PAID,
+        PaymentStatus.REVIEW_REQUIRED,
+    }:
+        raise HTTPException(
+            status_code=409,
+            detail="Paid orders cannot be cancelled without a refund",
         )
-        if inventory:
-            inventory.available_quantity += item.quantity
-            inventory.sold_quantity = max(0, inventory.sold_quantity - item.quantity)
+    release_order_inventory(db, order, restore_cart=payment is not None)
+    if payment and payment.status == PaymentStatus.INITIATED:
+        payment.status = PaymentStatus.CANCELLED
+        payment.active_user_id = None
     order.status = OrderStatus.CANCELLED
     db.commit()
     return {"id": order.id, "status": order.status}

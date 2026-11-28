@@ -11,7 +11,9 @@ from app.models import (
     Inventory,
     Order,
     OrderItem,
+    OrderPayment,
     OrderStatus,
+    PaymentStatus,
     Product,
     ProductApproval,
     ProductStatus,
@@ -21,6 +23,7 @@ from app.models import (
     User,
     product_ingredients,
 )
+from app.payment_utils import release_order_inventory
 from app.schemas import (
     AccountStatusUpdate,
     AdminOrderStatusUpdate,
@@ -331,8 +334,9 @@ def list_all_orders(
     _: User = Depends(require_roles(Role.ADMIN)),
 ):
     rows = db.execute(
-        select(Order, User.name, User.email)
+        select(Order, User.name, User.email, OrderPayment.status)
         .join(User, User.id == Order.user_id)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
         .order_by(Order.created_at.desc())
         .limit(500)
     ).all()
@@ -344,9 +348,10 @@ def list_all_orders(
             "total_amount": order.total_amount,
             "shipping_address": order.shipping_address,
             "status": order.status,
+            "payment_status": payment_status,
             "created_at": order.created_at,
         }
-        for order, name, email in rows
+        for order, name, email, payment_status in rows
     ]
 
 
@@ -361,6 +366,29 @@ def update_order_status(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     requested_status = OrderStatus(payload.status)
+    payment = db.scalar(
+        select(OrderPayment)
+        .where(OrderPayment.order_id == order.id)
+        .with_for_update()
+    )
+    if payment and requested_status == OrderStatus.CANCELLED:
+        if payment.status in {
+            PaymentStatus.PAID,
+            PaymentStatus.REVIEW_REQUIRED,
+        }:
+            raise HTTPException(
+                status_code=409,
+                detail="Paid orders cannot be cancelled without a refund",
+            )
+        if payment.status == PaymentStatus.INITIATED:
+            payment.status = PaymentStatus.CANCELLED
+            payment.active_user_id = None
+    elif payment and payment.status not in {
+        PaymentStatus.PAID,
+    } and requested_status != order.status:
+        raise HTTPException(
+            status_code=409, detail="Payment must be confirmed before processing"
+        )
     if (
         order.status == OrderStatus.CANCELLED
         and requested_status != OrderStatus.CANCELLED
@@ -372,20 +400,7 @@ def update_order_status(
         requested_status == OrderStatus.CANCELLED
         and order.status != OrderStatus.CANCELLED
     ):
-        items = db.scalars(
-            select(OrderItem).where(OrderItem.order_id == order.id)
-        ).all()
-        for item in items:
-            inventory = db.scalar(
-                select(Inventory)
-                .where(Inventory.product_id == item.product_id)
-                .with_for_update()
-            )
-            if inventory:
-                inventory.available_quantity += item.quantity
-                inventory.sold_quantity = max(
-                    0, inventory.sold_quantity - item.quantity
-                )
+        release_order_inventory(db, order, restore_cart=False)
     order.status = requested_status
     db.commit()
     return {"id": order.id, "status": order.status}

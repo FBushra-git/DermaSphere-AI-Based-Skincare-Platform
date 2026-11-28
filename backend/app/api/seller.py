@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
@@ -12,7 +12,9 @@ from app.models import (
     Inventory,
     Order,
     OrderItem,
+    OrderPayment,
     OrderStatus,
+    PaymentStatus,
     Product,
     ProductStatus,
     Role,
@@ -215,13 +217,14 @@ def list_my_orders(
 ):
     seller = get_seller(db, user)
     rows = db.execute(
-        select(Order, OrderItem)
+        select(Order, OrderItem, OrderPayment.status)
         .join(OrderItem, OrderItem.order_id == Order.id)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
         .where(OrderItem.seller_id == seller.id)
         .order_by(Order.created_at.desc())
     ).all()
     seller_sets: dict[str, set[str]] = {}
-    for order, _ in rows:
+    for order, _, _ in rows:
         if order.id not in seller_sets:
             seller_sets[order.id] = set(
                 db.scalars(
@@ -232,6 +235,7 @@ def list_my_orders(
         {
             "order_id": order.id,
             "status": order.status,
+            "payment_status": payment_status,
             "created_at": order.created_at,
             "product_id": item.product_id,
             "product_name": item.product_name,
@@ -240,7 +244,7 @@ def list_my_orders(
             "line_total": item.unit_price * item.quantity,
             "can_manage_order": seller_sets[order.id] == {seller.id},
         }
-        for order, item in rows
+        for order, item, payment_status in rows
     ]
 
 
@@ -260,6 +264,13 @@ def update_order_status(
         raise HTTPException(
             status_code=403,
             detail="You cannot update an order containing another seller's products",
+        )
+    payment_status = db.scalar(
+        select(OrderPayment.status).where(OrderPayment.order_id == order.id)
+    )
+    if payment_status is not None and payment_status != PaymentStatus.PAID:
+        raise HTTPException(
+            status_code=409, detail="Payment must be confirmed before processing"
         )
     allowed = {
         OrderStatus.PENDING: {OrderStatus.CONFIRMED},
@@ -283,12 +294,28 @@ def seller_sales(
     total = db.scalar(
         select(func.coalesce(func.sum(OrderItem.unit_price * OrderItem.quantity), 0))
         .join(Order, Order.id == OrderItem.order_id)
-        .where(OrderItem.seller_id == seller.id, Order.status != OrderStatus.CANCELLED)
+        .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+        .where(
+            OrderItem.seller_id == seller.id,
+            Order.status != OrderStatus.CANCELLED,
+            or_(
+                OrderPayment.id.is_(None),
+                OrderPayment.status == PaymentStatus.PAID,
+            ),
+        )
     ) or Decimal("0.00")
     order_count = (
         db.scalar(
-            select(func.count(func.distinct(OrderItem.order_id))).where(
-                OrderItem.seller_id == seller.id
+            select(func.count(func.distinct(OrderItem.order_id)))
+            .join(Order, Order.id == OrderItem.order_id)
+            .outerjoin(OrderPayment, OrderPayment.order_id == Order.id)
+            .where(
+                OrderItem.seller_id == seller.id,
+                Order.status != OrderStatus.CANCELLED,
+                or_(
+                    OrderPayment.id.is_(None),
+                    OrderPayment.status == PaymentStatus.PAID,
+                ),
             )
         )
         or 0

@@ -1,5 +1,147 @@
 export const concerns = [
- {name:"Acne-prone",count:"12+ products",tone:"rose",icon:"◌"},{name:"Dryness",count:"18+ products",tone:"lilac",icon:"✳"},{name:"Oily skin",count:"15+ products",tone:"sand",icon:"◉"},{name:"Dark spots",count:"10+ products",tone:"sage",icon:"✧"},{name:"Uneven tone",count:"14+ products",tone:"peach",icon:"✿"},{name:"Sensitive",count:"11+ products",tone:"pink",icon:"❋"}];
+  {
+    name: "Acne-prone",
+    count: "Explore acne care",
+    tone: "rose",
+    icon: "◌",
+    image: "/concern-face-1.jpg",
+  },
+  {
+    name: "Dryness",
+    count: "Explore moisturizers",
+    tone: "lilac",
+    icon: "✳",
+    image: "/concern-face-5.jpg",
+  },
+  {
+    name: "Oily skin",
+    count: "Explore lightweight care",
+    tone: "sand",
+    icon: "◉",
+    image: "/concern-face-3.jpg",
+  },
+  {
+    name: "Dark spots",
+    count: "Explore tone care",
+    tone: "sage",
+    icon: "✧",
+    image: "/concern-face-2.jpg",
+  },
+  {
+    name: "Uneven tone",
+    count: "Explore brightening care",
+    tone: "peach",
+    icon: "✿",
+    image: "/concern-face-4.jpg",
+  },
+  {
+    name: "Sensitive",
+    count: "Explore gentle care",
+    tone: "pink",
+    icon: "❋",
+    image: "/concern-face-6.jpg",
+  },
+];
+
 export const products = [
- {brand:"The Ordinary",name:"Niacinamide 10% + Zinc 1% Serum",price:"$12.99",rating:"4.8",shape:"dropper",color:"#f3e8e3",tint:"#f8f2ec"},{brand:"CeraVe",name:"Daily Moisturizing Lotion",price:"$14.99",rating:"4.7",shape:"tube",color:"#dce7ee",tint:"#f0f5f6"},{brand:"Beauty of Joseon",name:"Glow Deep Serum",price:"$18.00",rating:"4.9",shape:"dropper",color:"#f0c5b8",tint:"#fff0ec"},{brand:"La Roche-Posay",name:"Anthelios Sunscreen SPF 50",price:"$22.50",rating:"4.8",shape:"tube",color:"#efd5bd",tint:"#fbf1e9"},{brand:"COSRX",name:"Advanced Snail 96 Mucin Essence",price:"$19.99",rating:"4.7",shape:"bottle",color:"#dbc6a3",tint:"#f5efe4"}];
-export const articles = [{icon:"◌",kind:"INGREDIENT GUIDE",title:"What does niacinamide do?",copy:"A simple guide to this skincare favourite."},{icon:"☼",kind:"BUILD YOUR ROUTINE",title:"A gentler morning routine",copy:"The essentials for a fresh start."},{icon:"✧",kind:"SKINCARE TIPS",title:"Common mistakes, made simple",copy:"Small changes for happier skin."},{icon:"▶",kind:"VIDEO RESOURCES",title:"Get to know your skin barrier",copy:"A dermatologist explains the basics."}];
+  {
+    brand: "Curology",
+    name: "The Cleanser",
+    price: "BDT 1,200",
+    rating: "4.8",
+    shape: "tube",
+    color: "#ebe5fa",
+    tint: "#f6f3fb",
+  },
+  {
+    brand: "Curology",
+    name: "Rich Moisturizer",
+    price: "BDT 1,800",
+    rating: "4.7",
+    shape: "bottle",
+    color: "#e7dff5",
+    tint: "#f4f0fa",
+  },
+  {
+    brand: "Curology",
+    name: "Everyday Skincare Set",
+    price: "BDT 2,800",
+    rating: "4.9",
+    shape: "bottle",
+    color: "#ddd5f1",
+    tint: "#f0ebf9",
+  },
+  {
+    brand: "Neauthy",
+    name: "Skin Care Cream",
+    price: "BDT 1,600",
+    rating: "4.8",
+    shape: "jar",
+    color: "#f1d8ce",
+    tint: "#fcf2ed",
+  },
+  {
+    brand: "Erbology",
+    name: "Botanical Body Oil",
+    price: "BDT 2,200",
+    rating: "4.7",
+    shape: "bottle",
+    color: "#d8d6ca",
+    tint: "#f2f1e9",
+  },
+];
+
+export const articles = [
+  {
+    id: "demo-niacinamide",
+    icon: "◌",
+    kind: "INGREDIENT GUIDE",
+    title: "What does niacinamide do?",
+    copy: "A simple guide to this skincare favourite and where it fits in a routine.",
+    image: "/concern-face-3.jpg",
+    content: [
+      "Niacinamide is a form of vitamin B3 used in many leave-on skincare products. It is often included in routines focused on supporting the skin barrier and improving the look of uneven tone.",
+      "Start with one product and follow its label. If your skin is sensitive, patch-test first and introduce new products one at a time.",
+      "Ingredients are only one part of skincare. Choose products that suit your skin and speak with a qualified professional about persistent or concerning symptoms.",
+    ],
+  },
+  {
+    id: "demo-morning-routine",
+    icon: "☼",
+    kind: "ROUTINE GUIDE",
+    title: "A gentler morning routine",
+    copy: "A simple cleanse, moisturize, and sun-protection routine to build on.",
+    image: "/demo-routine.jpg",
+    content: [
+      "Keep a morning routine comfortable and easy to repeat. Many routines start with a gentle cleanse, followed by moisturizer if needed, and broad-spectrum sunscreen according to its label.",
+      "You do not need to add several new products at once. Begin with the basics and notice how your skin responds before making changes.",
+      "Reapply sunscreen as directed on the product label, especially after swimming, sweating, or towel-drying.",
+    ],
+  },
+  {
+    id: "demo-skincare-mistakes",
+    icon: "✧",
+    kind: "SKINCARE TIPS",
+    title: "Common routine mistakes, made simple",
+    copy: "Small, practical ways to make a routine easier on your skin.",
+    image: "/demo-care.jpg",
+    content: [
+      "Using too many new products at once can make it difficult to tell what works for you. Add products gradually and follow the directions on each label.",
+      "More frequent exfoliation is not always better. If a product causes persistent irritation, stop using it and seek advice from a qualified professional.",
+      "A consistent, comfortable routine is often more useful than a complicated one. Give a new routine time, while paying attention to how your skin feels.",
+    ],
+  },
+  {
+    id: "demo-skin-barrier",
+    icon: "▶",
+    kind: "SKINCARE BASICS",
+    title: "Get to know your skin barrier",
+    copy: "A friendly introduction to the skin barrier and everyday care.",
+    image: "/demo-face.jpg",
+    content: [
+      "The skin barrier is the outermost layer of skin. It helps limit water loss and acts as a protective boundary between your body and the environment.",
+      "Gentle cleansing, comfortable moisturizing, and sun protection can support everyday skin care. Strong stinging or persistent discomfort is a sign to pause a product and get professional advice.",
+      "Skin is individual, and educational guides cannot diagnose a condition. A dermatologist or other qualified clinician can help with ongoing concerns.",
+    ],
+  },
+];

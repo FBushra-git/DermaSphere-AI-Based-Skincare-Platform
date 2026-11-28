@@ -52,7 +52,7 @@ export function Header() {
   return (
     <>
       <div className="announcement">
-        A little care goes a long way <span aria-hidden="true">✳</span> Free delivery on orders over $50
+        A little care goes a long way <span aria-hidden="true">✳</span> Thoughtful skincare, delivered with care
       </div>
       <header className="site-header">
         <Link className="wordmark" href="/" aria-label="DermaSphere home">
